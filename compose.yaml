@@ -1,0 +1,236 @@
+name: modelguardian
+
+x-backend: &backend
+  image: modelguardian-backend:local
+  build: .
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-airflow-env: &airflow-env
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+  AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+  AIRFLOW__CORE__PARALLELISM: "2"
+  AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?run python3 scripts/init-env.py}
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://scheduling:${AIRFLOW_DB_PASSWORD:?generate .env}@db/airflow
+  AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:?generate .env}
+  AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+  AIRFLOW__WEBSERVER__WORKERS: "1"
+  AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+  AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+  AIRFLOW__CORE__DEFAULT_TIMEZONE: UTC
+
+x-airflow: &airflow
+  image: apache/airflow:2.11.1-python3.11
+  profiles: [airflow]
+  environment: *airflow-env
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - airflow-logs:/opt/airflow/logs
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16.10-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run python3 scripts/init-env.py}
+      GUARDIAN_DB_PASSWORD: ${GUARDIAN_DB_PASSWORD:?generate .env}
+      MLFLOW_DB_PASSWORD: ${MLFLOW_DB_PASSWORD:?generate .env}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?generate .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./ops/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  mlflow:
+    <<: *backend
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --workers=1
+      - --serve-artifacts
+      - --artifacts-destination=/var/lib/mlflow/artifacts
+      - --allowed-hosts=mlflow:5000,127.0.0.1:5000,127.0.0.1:5001,localhost:5000,localhost:5001
+      - --cors-allowed-origins=http://127.0.0.1:5001,http://localhost:5001
+    environment:
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+      MLFLOW_BACKEND_STORE_URI: postgresql+psycopg2://tracking:${MLFLOW_DB_PASSWORD:?generate .env}@db/mlflow
+    ports: ["127.0.0.1:5001:5000"]
+    volumes: [mlflow-artifacts:/var/lib/mlflow/artifacts]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  api:
+    <<: *backend
+    environment:
+      DATABASE_URL: postgresql://guardian:${GUARDIAN_DB_PASSWORD:?generate .env}@db/guardian
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      ARTIFACT_DIR: /var/lib/modelguardian
+      BOOTSTRAP_MODEL: "1"
+      OPERATOR_ID: ${OPERATOR_ID:-local-operator}
+      RECOVERY_POLICY_JSON:
+      MONITOR_THRESHOLDS_JSON:
+      MONITOR_WINDOW: ${MONITOR_WINDOW:-400}
+      MONITOR_LOOKBACK_HOURS: ${MONITOR_LOOKBACK_HOURS:-24}
+      TRAINING_SEED: ${TRAINING_SEED:-42}
+      MG_MLFLOW_LOG_DATASETS: ${MG_MLFLOW_LOG_DATASETS:-false}
+      GIT_COMMIT:
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN:?generate .env}
+      AUTOMATION_TOKEN: ${AUTOMATION_TOKEN:?generate .env}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      DRIFTSENSE_TRAIN_CSV: ${DRIFTSENSE_TRAIN_CSV:-}
+      DRIFTSENSE_TEST_CSV: ${DRIFTSENSE_TEST_CSV:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      RAG_EVALUATIONS_FILE: ${RAG_EVALUATIONS_FILE:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - model-data:/var/lib/modelguardian
+      - ${WORKLOAD_DATA_DIR:-./workload-data}:/workload-data:ro
+    depends_on:
+      mlflow: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=4).read()"]
+      interval: 10s
+      timeout: 6s
+      retries: 24
+      start_period: 45s
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "guardian.worker"]
+    environment:
+      WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-60}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: guardian-worker
+      GUARDIAN_API_URL: http://api:8000
+      AUTOMATION_TOKEN: ${AUTOMATION_TOKEN:?generate .env}
+    depends_on:
+      api: {condition: service_healthy}
+
+  dashboard:
+    profiles: [ui]
+    build: ./dashboard
+    init: true
+    restart: unless-stopped
+    environment:
+      GUARDIAN_API_URL: http://api:8000
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  airflow-init:
+    <<: *airflow
+    restart: "no"
+    command: version
+    environment:
+      <<: *airflow-env
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_PASSWORD:?generate .env}
+      _AIRFLOW_WWW_USER_EMAIL: admin@localhost.invalid
+    depends_on:
+      db: {condition: service_healthy}
+
+  airflow-scheduler:
+    <<: *airflow
+    command: scheduler
+    environment:
+      <<: *airflow-env
+      GUARDIAN_API_URL: http://api:8000
+      AUTOMATION_TOKEN: ${AUTOMATION_TOKEN:?generate .env}
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8974/health"]
+      interval: 30s
+      timeout: 8s
+      retries: 8
+      start_period: 45s
+
+  airflow-web:
+    <<: *airflow
+    command: webserver
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.4.2
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.3.3
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?generate .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/modelguardian/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on: [prometheus]
+
+  otel:
+    profiles: [observability]
+    image: otel/opentelemetry-collector:0.127.0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/guardian.yaml"]
+    volumes:
+      - ./observability/otel/collector.yaml:/etc/otelcol/guardian.yaml:ro
+    depends_on: [jaeger]
+
+  jaeger:
+    profiles: [observability]
+    image: jaegertracing/jaeger:2.5.0
+    environment:
+      JAEGER_LISTEN_HOST: 0.0.0.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:16686:16686"]
+
+  ollama:
+    profiles: [ollama]
+    image: ollama/ollama:0.6.8
+    restart: unless-stopped
+    volumes: [ollama-models:/root/.ollama]
+
+volumes:
+  postgres-data:
+  model-data:
+  mlflow-artifacts:
+  airflow-logs:
+  prometheus-data:
+  grafana-data:
+  ollama-models:

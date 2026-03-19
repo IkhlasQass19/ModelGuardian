@@ -1,0 +1,35 @@
+groups:
+  - name: modelguardian
+    rules:
+      - alert: GuardianAPIUnavailable
+        expr: up{job="modelguardian"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot scrape the API"
+          description: "Check the API container logs and /readyz before restarting."
+      - alert: GuardianInferenceErrors
+        expr: |
+          (sum by (model_version) (rate(guardian_inference_requests_total{outcome="error"}[5m]))
+           / sum by (model_version) (rate(guardian_inference_requests_total[5m])) > 0.05)
+          and on (model_version) sum by (model_version) (increase(guardian_inference_requests_total[5m])) >= 20
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Inference errors exceed 5% for {{ $labels.model_version }}"
+          description: "Inspect deployments and canary evidence in the operator dashboard."
+      - alert: GuardianLatencyElevated
+        expr: |
+          (histogram_quantile(0.95, sum by (le, model_version) (rate(guardian_inference_duration_seconds_bucket[5m]))) > 0.25)
+          and on (model_version) sum by (model_version) (increase(guardian_inference_duration_seconds_count[5m])) >= 20
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "P95 inference exceeds 250 ms for {{ $labels.model_version }}"
+          description: "Inspect individual request traces and check whether a canary is active."
+      - alert: GuardianDriftDetected
+        expr: sum by (reason) (increase(guardian_drift_alerts_total[10m])) > 0
+        labels: {severity: info}
+        annotations:
+          summary: "Monitoring observed drift for {{ $labels.reason }}"
+          description: "Check the case evaluation and the source window before approval."
