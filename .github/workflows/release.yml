@@ -1,0 +1,94 @@
+name: Release platform
+on:
+  workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: Initialize a first champion in fresh environments (check only on initial install)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: modelguardian-platform-deploy
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      api: ${{ steps.publish.outputs.api }}
+      dashboard: ${{ steps.publish.outputs.dashboard }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-images
+      - name: Publish scanned images to GHCR
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for app in api dashboard; do
+            name="$repo/$app"
+            tag="$name:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            docker tag "modelguardian-$app:ci" "$tag"
+            docker push "$tag"
+            ref=$(docker image inspect "$tag" | jq -er --arg prefix "$name@" '.[0].RepoDigests[] | select(startswith($prefix))')
+            [[ "${ref#*@}" =~ ^sha256:[a-f0-9]{64}$ ]]
+            echo "$app=$ref" >> "$GITHUB_OUTPUT"
+            echo "$app $ref" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - if: always()
+        run: docker logout ghcr.io
+  staging:
+    needs: publish
+    runs-on: [self-hosted, modelguardian-staging]
+    timeout-minutes: 45
+    environment: staging
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deploy
+        with:
+          target: staging
+          api: ${{ needs.publish.outputs.api }}
+          dashboard: ${{ needs.publish.outputs.dashboard }}
+          bootstrap: ${{ inputs.bootstrap }}
+          kubeconfig: ${{ secrets.KUBECONFIG_B64 }}
+  production:
+    needs: [publish, staging]
+    runs-on: [self-hosted, modelguardian-production]
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require a recorded independent approval for this production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" | jq -e \
+            --arg actor "$GITHUB_ACTOR" --arg trigger "$TRIGGERING_ACTOR" \
+            'any(.[]; .state == "approved" and .user.login != $actor and .user.login != $trigger and any(.environments[]; .name == "production"))' >/dev/null
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deploy
+        with:
+          target: production
+          api: ${{ needs.publish.outputs.api }}
+          dashboard: ${{ needs.publish.outputs.dashboard }}
+          bootstrap: ${{ inputs.bootstrap }}
+          kubeconfig: ${{ secrets.KUBECONFIG_B64 }}
