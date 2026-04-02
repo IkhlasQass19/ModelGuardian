@@ -6,7 +6,11 @@ ModelGuardian turns a model-health alert into a reviewable release decision. A d
 
 The repository includes a tabular classification workload, a small operations RAG application, a Next.js reliability console and an optional OKE target. The local path runs on Docker Compose without a cloud account.
 
-![Recovery console showing a measured incident and both challenger evaluations](docs/dashboard.png)
+The reliability console uses a dark sidebar, a violet overview banner and dedicated views for serving health, recovery evidence, model versions, prompt evaluations and release history.
+
+![ModelGuardian overview demo showing serving metrics, drift signals, the recovery queue and recent activity](docs/dashboard.png)
+
+*Reliability overview with the built-in example dataset. Demo mode is read-only.*
 
 ## Start locally
 
@@ -30,6 +34,28 @@ The first build downloads the tracking and monitoring dependencies. The API seed
 | Grafana | [localhost:3001](http://localhost:3001) | Profile `observability` |
 | Airflow | [localhost:8080](http://localhost:8080) | Profile `airflow` |
 
+## Explore the reliability console
+
+Open [localhost:3000](http://localhost:3000) and use the workspace sidebar to move between five views. Navigation links can also open a view directly.
+
+| View | What it shows |
+| --- | --- |
+| [Overview](http://localhost:3000/#overview) | Serving champion, p95 inference latency, error rate and labeled accuracy; drift signal bars with KS thresholds and missing rates; the recovery queue and recent activity |
+| [Recovery](http://localhost:3000/#recovery) | Selectable cases, monitoring signals, baseline and incident holdout comparisons, canary measurements, configured thresholds and operator decisions |
+| [Model registry](http://localhost:3000/#registry) | Registered versions with champion, canary and previous deployment roles, plus the champion's MLflow artifact and experiment run |
+| [LLM evaluations](http://localhost:3000/#llm) | Prompt comparisons for task success, retrieval recall, mean reciprocal rank, lexical groundedness, latency and model token counts |
+| [Audit log](http://localhost:3000/#audit) | Deployment events with UTC timestamps, case IDs, actors and decision reasons |
+
+The top bar shows API connectivity and provides a **Refresh** control. Serving data refreshes every 30 seconds and prompt evaluations every five minutes while the tab is visible. If the API disconnects, the console retains the last successful snapshot, identifies it as stale and pauses deployment actions.
+
+When the API is offline, choose **Explore demo** to browse the interface with a built-in example dataset. Demo mode is labeled **Read-only demo** and disables deployment actions. Choose **Exit demo** to reconnect to live data.
+
+In **Recovery**, eligible cases expose **Approve canary**, **Reject candidate**, **Promote challenger** or **Roll back** controls. Each decision opens a dialog describing its effect and requires an operator token and an audit reason. The API enforces release criteria when the decision is submitted.
+
+![Recovery demo showing case selection, monitoring signals, baseline and incident holdout scores, and disabled deployment controls](docs/recovery.png)
+
+*Recovery evidence for an example challenger awaiting approval. Deployment controls are disabled in demo mode.*
+
 ## Follow a release
 
 1. Score a request. The response identifies the exact serving version, probability and request ID. Use that ID to attach a delayed label.
@@ -46,14 +72,14 @@ The first build downloads the tracking and monitoring dependencies. The API seed
    python3 -m scripts.replay shift --count 300 --seed 73
    ```
 
-3. Open the console. Review the alert, incident sample count, original holdout and incident holdout. For a candidate awaiting approval, choose the canary action, enter your operator token from `.env`, and record the reason. Cases detected early in the replay can be rejected for insufficient labels. A later labeled window can open a fresh case.
-4. Send more traffic with a different seed. The default gate requires at least 20 canary observations, 30 seconds since approval and healthy error rate and p95 latency. Exercise the operator promotion or rollback controls and inspect the deployment history.
+3. Open **Recovery** in the console sidebar and select a case. Review the monitoring signals, incident sample count and **Baseline** and **Incident** holdout rows. For a candidate awaiting approval, choose **Approve canary**, enter your `OPERATOR_TOKEN` from `.env`, and record the reason. Cases detected early in the replay can be rejected for insufficient labels. A later labeled window can open a fresh case.
+4. Send more traffic with a different seed. The default gate requires at least 20 canary observations, 30 seconds since approval and healthy error rate and p95 latency. Review **Canary evidence** in Recovery, exercise the operator promotion or rollback controls and inspect deployment history in **Audit log**.
 
    ```bash
    python3 -m scripts.replay shift --count 350 --seed 74
    ```
 
-5. Try the RAG workload and compare the two versioned prompt configurations.
+5. Try the RAG workload and compare the two versioned prompt configurations in **LLM evaluations**.
 
    ```bash
    curl -fsS http://localhost:8000/v1/rag/query \
@@ -97,9 +123,6 @@ The drill uses disposable SQLite databases, seeded inputs and test-only fault in
 
 [Measured incident results](docs/incidents.md) · [Raw measurements](docs/incidents-results.json) · [Verification scope](docs/verification.md)
 
-## Technical interview preparation
-
-[50 technical interview questions](docs/technical-interview-questions.md) cover the architecture, implementation tradeoffs, recovery guarantees and production operations.
 
 ## Operate and deploy
 
