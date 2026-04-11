@@ -1,6 +1,6 @@
 # DriftSense workload adapter
 
-ModelGuardian ships a seeded binary classification workload so an operator can exercise the complete recovery path on a laptop. It has two continuous features and a delayed binary outcome. The original DriftSense AI repository, trained model and domain schema were unavailable during implementation. The feature names and metrics below describe the included reference workload.
+ModelGuardian ships a seeded binary classification workload so an operator can exercise the complete recovery path on a laptop. It has two continuous features and a delayed binary outcome. The measurements below describe this two-feature reference classifier. Connecting a turbofan model with a cycle history and a remaining-useful-life target would require a different input schema, serving adapter and evaluation gate.
 
 ## Reproduce an experiment
 
