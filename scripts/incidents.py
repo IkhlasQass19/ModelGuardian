@@ -132,6 +132,9 @@ def _exercise_canary(client, service, case, scenario, operator):
     result = {
         "terminal": latest["status"],
         "expected_route_verified": True,
+        "base_version": case["base_version"],
+        "candidate_version": case["candidate_version"],
+        "verified_serving_version": routed["version"],
         "reason": latest["reason"],
         "http_requests_during_canary": requests,
         "canary_samples": latest["health"]["samples"],
