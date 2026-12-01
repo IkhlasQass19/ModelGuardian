@@ -1,10 +1,10 @@
 # ModelGuardian
 
-**An AI Reliability and Controlled Recovery Platform**
+ModelGuardian follows a model release from the first drift alert to the decision to keep or roll back a challenger. The release controller evaluates the candidate on both the original holdout and a held-out sample of the incident. An operator approves the canary, reviews fresh traffic measurements and makes the promotion decision. The controller can restore the previous model automatically if the canary breaches its error or latency threshold.
 
-ModelGuardian turns a model-health alert into a reviewable release decision. A drift event can start retraining. A challenger reaches the canary only after passing two held-out evaluations and receiving operator approval. Production promotion requires a second operator decision backed by fresh canary measurements.
+In a seeded local rehearsal, the detector flagged **12 of 12 shifted windows** and **0 of 12 healthy windows**. An inverted-label candidate failed its offline gate. Both canaries with injected faults rolled back, and a subsequent request verified that the original model was serving again. [Incident results](docs/incidents.md) · [Release controller](guardian/control.py) · [Recovery tests](tests/test_incidents.py)
 
-The repository includes a tabular classification workload, a small operations RAG application, a Next.js reliability console and an optional OKE target. The local path runs on Docker Compose without a cloud account.
+The project includes a FastAPI service, MLflow registry, Next.js reliability console and a small operations question-answering workload. Docker Compose runs the local stack. Kubernetes manifests and Terraform configuration are available for an optional Oracle Kubernetes Engine (OKE) deployment.
 
 The reliability console uses a dark sidebar, a violet overview banner and dedicated views for serving health, recovery evidence, model versions, prompt evaluations and release history.
 
@@ -92,7 +92,7 @@ The default answer generator is an offline sentence selector. The Ollama profile
 
 ## Workload integration
 
-The original DriftSense AI source and schema were unavailable when this repository was built. The default **DriftSense reference** is a seeded binary classifier over `signal` and `load`. It makes the recovery behavior reproducible. Two versioned, disjoint labeled CSVs can replace the fixture via `DRIFTSENSE_TRAIN_CSV` and `DRIFTSENSE_TEST_CSV`. A different feature contract or model architecture requires adapting the workload, validation and serving schema. The runbook describes the integration points. [DriftSense adapter](docs/driftsense.md)
+The **DriftSense reference workload** is a seeded binary classifier over two inputs, `signal` and `load`. To run a release drill with your own data, supply disjoint training and evaluation CSVs with those inputs and a binary label via `DRIFTSENSE_TRAIN_CSV` and `DRIFTSENSE_TEST_CSV`. Using a different feature contract or model architecture requires adapting the workload, validation and serving schema. [Workload adapter and CSV format](docs/driftsense.md)
 
 ## What runs where
 
