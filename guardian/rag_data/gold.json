@@ -1,0 +1,16 @@
+{
+  "id": "runbook-gold-v1",
+  "cases": [
+    {"id":"approval","question":"Who authorizes production promotion?","relevant":["approval"],"required_phrases":["human approval"]},
+    {"id":"latency","question":"What should I inspect when canary inference slows down?","relevant":["latency"],"required_phrases":["latency histogram"]},
+    {"id":"labels","question":"How do I join delayed labels to predictions?","relevant":["labels"],"required_phrases":["prediction identifier"]},
+    {"id":"rollback","question":"What does a rollback restore?","relevant":["rollback"],"required_phrases":["previous champion"]},
+    {"id":"registry","question":"Which tool records experiment parameters and model artifacts?","relevant":["registry"],"required_phrases":["mlflow"]},
+    {"id":"tracing","question":"How can I correlate inference calls across services?","relevant":["tracing"],"required_phrases":["trace identifier"]},
+    {"id":"missing","question":"When should I track missing feature values?","relevant":["missing"],"required_phrases":["before imputation"]},
+    {"id":"labels-coverage","question":"What do I report alongside accuracy on known labels?","relevant":["labels"],"required_phrases":["label coverage"]},
+    {"id":"audit","question":"Where is the rollback decision recorded?","relevant":["rollback"],"required_phrases":["deployment audit log"]},
+    {"id":"otel","question":"What exports distributed spans?","relevant":["tracing"],"required_phrases":["opentelemetry"]},
+    {"id":"unsupported","question":"Which espresso beans have a chocolate aroma?","relevant":[],"required_phrases":[]}
+  ]
+}

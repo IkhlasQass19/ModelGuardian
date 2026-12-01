@@ -1,0 +1,213 @@
+{
+  "environment": "local FastAPI TestClient and isolated on-disk SQLite",
+  "python": "3.12.14",
+  "detector": {
+    "true_positive": 12,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 12,
+    "sensitivity": 1.0,
+    "false_alert_rate": 0.0,
+    "window_rows": 240,
+    "seeds": [
+      150,
+      151,
+      152,
+      153,
+      154,
+      155,
+      156,
+      157,
+      158,
+      159,
+      160,
+      161
+    ]
+  },
+  "scenarios": [
+    {
+      "scenario": "covariate_shift",
+      "window_rows": 240,
+      "alerts": [
+        "data_drift:signal",
+        "prediction_drift"
+      ],
+      "observed_accuracy": 0.9708333333333333,
+      "offline_decision": "awaiting_approval",
+      "incident_holdout_n": 80,
+      "ingestion_to_detection_s": 2.5045,
+      "terminal": "promoted",
+      "expected_route_verified": true,
+      "reason": "Isolated rehearsal: promote fixture candidate",
+      "http_requests_during_canary": 14,
+      "canary_samples": 6,
+      "canary_error_rate": 0.0,
+      "canary_p95_ms": 0.983,
+      "fault_to_restoration_s": null,
+      "detection_to_terminal_s": 0.1941,
+      "post_promotion_operator_rollback_verified": true,
+      "audit": [
+        {
+          "action": "bootstrap",
+          "actor": "bootstrap"
+        },
+        {
+          "action": "queued",
+          "actor": "monitor"
+        },
+        {
+          "action": "training",
+          "actor": "worker"
+        },
+        {
+          "action": "awaiting_approval",
+          "actor": "evaluator"
+        },
+        {
+          "action": "canary",
+          "actor": "rehearsal-operator"
+        },
+        {
+          "action": "promoted",
+          "actor": "rehearsal-operator"
+        },
+        {
+          "action": "rolled_back",
+          "actor": "rehearsal-operator"
+        }
+      ]
+    },
+    {
+      "scenario": "reversed_labels",
+      "window_rows": 240,
+      "alerts": [
+        "performance_degradation"
+      ],
+      "observed_accuracy": 0.0375,
+      "offline_decision": "rejected",
+      "incident_holdout_n": 88,
+      "ingestion_to_detection_s": 2.8628,
+      "terminal": "rejected",
+      "reason": "accuracy regression, incident: accuracy below minimum, incident: recall below minimum",
+      "expected_route_verified": true,
+      "detection_to_terminal_s": 0.0449,
+      "audit": [
+        {
+          "action": "bootstrap",
+          "actor": "bootstrap"
+        },
+        {
+          "action": "queued",
+          "actor": "monitor"
+        },
+        {
+          "action": "training",
+          "actor": "worker"
+        },
+        {
+          "action": "rejected",
+          "actor": "evaluator"
+        }
+      ]
+    },
+    {
+      "scenario": "candidate_errors",
+      "window_rows": 240,
+      "alerts": [
+        "data_drift:signal",
+        "prediction_drift"
+      ],
+      "observed_accuracy": 0.9708333333333333,
+      "offline_decision": "awaiting_approval",
+      "incident_holdout_n": 80,
+      "ingestion_to_detection_s": 2.6773,
+      "terminal": "rolled_back",
+      "expected_route_verified": true,
+      "reason": "error rate above threshold",
+      "http_requests_during_canary": 27,
+      "canary_samples": 6,
+      "canary_error_rate": 1.0,
+      "canary_p95_ms": 0.727,
+      "fault_to_restoration_s": 0.1717,
+      "detection_to_terminal_s": 0.2215,
+      "audit": [
+        {
+          "action": "bootstrap",
+          "actor": "bootstrap"
+        },
+        {
+          "action": "queued",
+          "actor": "monitor"
+        },
+        {
+          "action": "training",
+          "actor": "worker"
+        },
+        {
+          "action": "awaiting_approval",
+          "actor": "evaluator"
+        },
+        {
+          "action": "canary",
+          "actor": "rehearsal-operator"
+        },
+        {
+          "action": "rolled_back",
+          "actor": "controller"
+        }
+      ]
+    },
+    {
+      "scenario": "candidate_latency",
+      "window_rows": 240,
+      "alerts": [
+        "data_drift:signal",
+        "prediction_drift"
+      ],
+      "observed_accuracy": 0.9708333333333333,
+      "offline_decision": "awaiting_approval",
+      "incident_holdout_n": 80,
+      "ingestion_to_detection_s": 2.9098,
+      "terminal": "rolled_back",
+      "expected_route_verified": true,
+      "reason": "p95 latency above threshold",
+      "http_requests_during_canary": 17,
+      "canary_samples": 6,
+      "canary_error_rate": 0.0,
+      "canary_p95_ms": 301.516,
+      "fault_to_restoration_s": 1.9905,
+      "detection_to_terminal_s": 2.0732,
+      "audit": [
+        {
+          "action": "bootstrap",
+          "actor": "bootstrap"
+        },
+        {
+          "action": "queued",
+          "actor": "monitor"
+        },
+        {
+          "action": "training",
+          "actor": "worker"
+        },
+        {
+          "action": "awaiting_approval",
+          "actor": "evaluator"
+        },
+        {
+          "action": "canary",
+          "actor": "rehearsal-operator"
+        },
+        {
+          "action": "rolled_back",
+          "actor": "controller"
+        }
+      ]
+    }
+  ],
+  "canary_attempts": 3,
+  "promotions": 1,
+  "deployment_success_fraction": 0.3333333333333333,
+  "unhealthy_canaries_rolled_back": 2,
+  "post_promotion_operator_rollbacks": 1
+}

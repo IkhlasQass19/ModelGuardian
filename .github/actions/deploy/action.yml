@@ -1,0 +1,28 @@
+name: Apply environment release
+description: Deploy reviewed image digests with namespace-scoped credentials.
+inputs:
+  target: {required: true, description: Kustomize overlay}
+  api: {required: true, description: Backend image digest}
+  dashboard: {required: true, description: Dashboard image digest}
+  bootstrap: {required: true, description: Create first-model Job}
+  kubeconfig: {required: true, description: Base64 environment kubeconfig}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ENV_KUBECONFIG: ${{ inputs.kubeconfig }}
+        TARGET: ${{ inputs.target }}
+        API_IMAGE: ${{ inputs.api }}
+        DASHBOARD_IMAGE: ${{ inputs.dashboard }}
+        BOOTSTRAP: ${{ inputs.bootstrap }}
+      run: |
+        umask 077
+        export KUBECONFIG
+        KUBECONFIG=$(mktemp "$RUNNER_TEMP/guardian-kubeconfig.XXXXXX")
+        trap 'rm -f "$KUBECONFIG"' EXIT
+        printf '%s' "$ENV_KUBECONFIG" | base64 --decode > "$KUBECONFIG"
+        unset ENV_KUBECONFIG
+        args=("$TARGET" "$API_IMAGE" "$DASHBOARD_IMAGE")
+        if [[ "$BOOTSTRAP" == true ]]; then args+=(--bootstrap); fi
+        bash scripts/deploy-k8s.sh "${args[@]}"

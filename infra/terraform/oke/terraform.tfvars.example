@@ -1,0 +1,10 @@
+# Copy outside version control and populate with values from your tenancy.
+region               = "<region>"
+compartment_id       = "<compartment OCID>"
+vcn_id               = "<VCN OCID>"
+api_subnet_id        = "<private API subnet OCID>"
+worker_subnet_id     = "<private worker subnet OCID>"
+availability_domains = ["<tenancy prefix>:<region>-AD-1"]
+kubernetes_version   = "<supported version with v prefix>"
+worker_image_id      = "<matching OKE image OCID>"
+worker_count         = 2

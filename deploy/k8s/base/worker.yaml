@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  revisionHistoryLimit: 4
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: modelguardian-worker
+  template:
+    metadata:
+      labels:
+        app: modelguardian-worker
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: modelguardian-api:local
+          command: [python, -m, guardian.worker]
+          env:
+            - {name: GUARDIAN_API_URL, value: "http://api:8000"}
+            - name: AUTOMATION_TOKEN
+              valueFrom:
+                secretKeyRef: {name: modelguardian-access, key: AUTOMATION_TOKEN}
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 20m, memory: 48Mi}
+            limits: {cpu: 300m, memory: 160Mi}

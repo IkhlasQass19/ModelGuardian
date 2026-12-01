@@ -1,0 +1,8 @@
+*
+!guardian/
+!guardian/**
+!requirements.txt
+!requirements-integrations.txt
+**/__pycache__/
+**/*.py[cod]
+!constraints-linux.txt

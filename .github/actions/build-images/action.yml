@@ -1,0 +1,23 @@
+name: Build and scan the application images
+description: Build the backend and dashboard and fail on fixable high or critical vulnerabilities.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        docker build --build-arg GIT_COMMIT="$GITHUB_SHA" -t modelguardian-api:ci .
+        docker build -t modelguardian-dashboard:ci dashboard/
+    - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        image-ref: modelguardian-api:ci
+        scanners: vuln
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        exit-code: '1'
+    - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        image-ref: modelguardian-dashboard:ci
+        scanners: vuln
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        exit-code: '1'

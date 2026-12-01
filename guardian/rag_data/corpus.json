@@ -1,0 +1,12 @@
+{
+  "id": "modelguardian-runbooks-v1",
+  "documents": [
+    {"id":"approval","text":"Production promotion requires an authorized human approval after the challenger passes its evaluation. A drift alert can start retraining."},
+    {"id":"latency","text":"Inspect the canary latency histogram when inference slows down. Roll back the canary if its latency exceeds the configured release budget."},
+    {"id":"labels","text":"Join delayed ground-truth labels to predictions using the prediction identifier. Measure accuracy on observations with known labels and report label coverage."},
+    {"id":"rollback","text":"Rollback restores the previous champion model version. The deployment audit log records the rollback decision."},
+    {"id":"registry","text":"MLflow records experiment parameters, evaluation metrics and model artifacts. The model registry tracks registered versions."},
+    {"id":"tracing","text":"Use the request trace identifier to correlate inference calls across services. OpenTelemetry exports distributed spans."},
+    {"id":"missing","text":"Track missing feature values before imputation. The monitoring window reports the missing fraction for each feature."}
+  ]
+}

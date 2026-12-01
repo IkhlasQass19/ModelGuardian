@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - api.yaml
+  - worker.yaml
+  - dashboard.yaml
+  - services.yaml
+configMapGenerator:
+  - name: modelguardian-settings
+    literals:
+      - BOOTSTRAP_MODEL=0
+      - ARTIFACT_DIR=/var/lib/modelguardian
+      - PYTHONDONTWRITEBYTECODE=1
+      - HOME=/tmp
+      - XDG_CACHE_HOME=/tmp/cache
