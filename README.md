@@ -8,9 +8,11 @@ The project includes a FastAPI service, MLflow registry, Next.js reliability con
 
 The reliability console uses a dark sidebar, a violet overview banner and dedicated views for serving health, recovery evidence, model versions, prompt evaluations and release history.
 
+## Demo preview
+
 ![ModelGuardian overview demo showing serving metrics, drift signals, the recovery queue and recent activity](docs/dashboard.png)
 
-*Reliability overview with the built-in example dataset. Demo mode is read-only.*
+*Reliability overview with the built-in example dataset. Demo mode is read-only.* [Recovery and mobile gallery](docs/screenshots.md).
 
 ## Start locally
 
