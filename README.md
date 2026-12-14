@@ -1,7 +1,5 @@
 # ModelGuardian
 
-[2027 roadmap](ROADMAP.md)
-
 ModelGuardian follows a model release from the first drift alert to the decision to keep or roll back a challenger. The release controller evaluates the candidate on both the original holdout and a held-out sample of the incident. An operator approves the canary, reviews fresh traffic measurements and makes the promotion decision. The controller can restore the previous model automatically if the canary breaches its error or latency threshold.
 
 In a seeded local rehearsal, the detector flagged **12 of 12 shifted windows** and **0 of 12 healthy windows**. An inverted-label candidate failed its offline gate. Both canaries with injected faults rolled back, and a subsequent request verified that the original model was serving again. [Incident results](docs/incidents.md) · [Release controller](guardian/control.py) · [Recovery tests](tests/test_incidents.py)
